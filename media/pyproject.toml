@@ -1,0 +1,10 @@
+[project]
+name = "arcimp-media"
+version = "0.1.0"
+description = "Voce e immagini per Arc Imp, sulla GPU del Mac"
+requires-python = ">=3.13,<3.14"
+dependencies = ["mlx-audio[tts,stt]>=0.6.13", "mflux>=0.25.0"]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'"]

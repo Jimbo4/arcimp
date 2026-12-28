@@ -1,0 +1,43 @@
+# Il bot sta solo sulla rete "interna", che non raggiunge né il Mac né internet.
+# L'unica uscita è il "varco", che lascia passare tre sole destinazioni (vedi varco/nginx.conf).
+name: arcimp
+
+x-blindato: &blindato
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging: { driver: json-file, options: { max-size: 5m, max-file: "2" } }
+
+services:
+  bot:
+    <<: *blindato
+    build: ./bot
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+      TZ: ${FUSO_ORARIO:-Europe/Rome}
+    volumes: ["memoria:/dati"]
+    tmpfs: ["/tmp"]
+    networks: [interna]
+    depends_on: [varco]
+    pids_limit: 100
+    mem_limit: 512m
+
+  varco:
+    <<: *blindato
+    build: ./varco
+    tmpfs: ["/tmp:uid=101,gid=101"]
+    networks:
+      interna:
+        aliases: [api.telegram.org, api.tavily.com]
+      esterna: {}
+    pids_limit: 100
+    mem_limit: 256m
+
+networks:
+  interna: { internal: true }
+  esterna: {}
+
+volumes:
+  memoria: {}

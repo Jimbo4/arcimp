@@ -1,0 +1,15 @@
+# Segreti e note di questa installazione: mai in git
+.env
+.env.*
+!.env.example
+CLAUDE.local.md
+.claude/
+*.db
+*.log
+
+# File generati
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+prove/
