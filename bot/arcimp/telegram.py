@@ -33,8 +33,9 @@ def in_html(testo):
 def da_leggere(testo):
     """Toglie ciò che ad alta voce non ha senso: link, simboli, emoji."""
     testo = re.sub(r"\[([^\]\n]+)\]\(https?://[^\s)]+\)", r"\1", testo)
-    testo = re.sub(r"(?im)^\s*(fonte|fonti|link)\s*:\s*(https?://\S+[\s,]*)+$", "", testo)
+    testo = re.sub(r"(?im)^\s*(fonte|fonti|link)\s*:\s*https?://\S+([ \t]+(,[ \t]*)?https?://\S+)*[ \t]*$", "", testo)
     testo = re.sub(r"https?://\S+", "", testo)
+    testo = re.sub(r"\bARCIMP\b", "Arc Imp", testo)  # scritto ARCIMP, la voce a volte dice "Arshimp"
     testo = re.sub(r"^\s*(#{1,6}|[-*•])\s+", "", testo, flags=re.M)
     testo = re.sub(r"[*_`~]", "", testo)
     testo = "".join(c for c in testo if c == "°" or unicodedata.category(c) not in ("So", "Sk", "Cs", "Cf", "Co"))

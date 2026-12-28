@@ -1,4 +1,6 @@
-# Arc Imp
+# ARCIMP
+
+<img src="brand/web/anteprima-github.png" alt="Logo ARCIMP" width="640">
 
 Un assistente AI privato su Telegram, in italiano, per un piccolo gruppo di persone. I modelli girano in locale su un Mac con processore Apple.
 
@@ -17,7 +19,7 @@ Telegram ⇄ varco ⇄ bot ⇄ varco ⇄ Mac: LM Studio (testo e foto), arcmedia
 - **bot**: in un contenitore, senza accesso ai file, alla rete locale o ai comandi del Mac.
 - **varco**: l'unica uscita del bot. Lascia passare Telegram, Tavily e le sole funzioni dei modelli.
 - **arcmedia**: voce e immagini. Gira sul Mac in un recinto che non vede i file personali né internet.
-- **memoria**: nel volume Docker `arcimp_memoria`. Per persona: ultimi 40 messaggi, fino a 100 ricordi e i conteggi d'uso. Le foto non vengono salvate su disco.
+- **memoria**: nel volume Docker `arcimp_memoria`. Per persona: ultimi 40 messaggi, fino a 100 ricordi e i conteggi d'uso. Le foto non vengono salvate su disco. Le immagini vanno mandate come foto, non come file.
 
 ## Cosa serve
 

@@ -1,4 +1,4 @@
-# Arc Imp: memoria del progetto
+# ARCIMP: memoria del progetto
 
 Assistente AI su Telegram per un piccolo gruppo di persone (circa 10, chat private in italiano). I modelli girano in locale su un Mac con processore Apple.
 Questo file spiega **com'è fatto il progetto e perché**. Il `README.md` spiega come si usa.
@@ -16,7 +16,7 @@ Ciò che vale per una sola installazione (stato, impostazioni del Mac, incidenti
 - **Provato con Telegram e Tavily simulati:** testo, foto, ricerca, memoria, inviti, isolamento, livelli di ragionamento, conteggi e riepilogo delle 23.
 - **Provato con i modelli veri, passando dal varco:** risposte, cambio del livello a parole, ascolto, voce, creazione e modifica di immagini.
 - **Mai provato:** l'installazione da zero su un altro Mac seguendo il `README.md`.
-- **Da decidere:** copia di sicurezza della memoria. Oggi non è prevista.
+- **Da decidere:** copia di sicurezza della memoria (oggi non è prevista).
 
 ## Architettura
 ```
@@ -29,7 +29,7 @@ Ciò che vale per una sola installazione (stato, impostazioni del Mac, incidenti
 - **bot**: Python con la sola libreria `httpx`. Riceve i messaggi chiedendoli a Telegram (long polling), quindi nessuna porta è aperta verso internet.
 - **varco**: nginx, unica uscita del bot. Per Telegram e Tavily inoltra il traffico cifrato in base al nome del server, senza leggerlo.
 - **LM Studio**: Muse Glimmer 1.5, contesto 32768 condiviso, 4 risposte in parallelo.
-- **arcmedia**: voce e immagini. Gira sul Mac perché i contenitori non vedono la GPU, chiuso in un recinto `sandbox-exec` (`mac/media.sb`): non legge i file personali, non esce in rete, non avvia programmi tranne ffmpeg. Due processi, così un'immagine non blocca i vocali. I modelli si caricano al bisogno e si liberano (voce dopo 10 minuti, immagini dopo 2).
+- **arcmedia**: voce e immagini. Gira sul Mac perché i contenitori non vedono la GPU, chiuso in un recinto `sandbox-exec` (`mac/media.sb`): non legge i file personali, non esce in rete, non avvia programmi tranne ffmpeg e non può farne aprire altri al sistema. Due processi, così un'immagine non blocca i vocali. I modelli si caricano al bisogno e si liberano (voce dopo 10 minuti, immagini dopo 2).
 - **Immagini in sottofondo**: il bot risponde subito e la manda quando è pronta, una alla volta per persona.
 
 ## Cartelle
@@ -52,7 +52,8 @@ varco/                   contenitore dell'unica uscita (nginx.conf)
 media/arcmedia/          servizio voce e immagini sul Mac (librerie gestite da uv)
 mac/                     scarica.sh (modelli), installa.sh (servizi automatici), avvio.sh (OrbStack e LM Studio), media.sb (recinto)
 tests/                   esegui.sh lancia logica, isolamento, modello, voce e immagini
-prove/                   campioni di voce e immagini da valutare (non in git)
+brand/                   identità visiva: guida in PDF e README.md, loghi, profili, favicon, font con licenze
+prove/                   campioni di voce, immagini e studi del logo da valutare (non in git)
 ```
 **Uso e riepilogo.** La tabella `uso` ha una riga per persona e giornata, con i conteggi e i token letti, scritti e ragionati che LM Studio riporta a ogni risposta. Le righe non scadono; la vista `uso_cumulato` ne ricava, giorno per giorno, i token accumulati da ciascuno. La giornata va dalle 23 alle 23 (`ORA_RIEPILOGO`). Ogni 30 secondi il bot cerca giornate finite e non ancora raccontate (tabella `riepiloghi`): così se alle 23 era spento recupera, e non manda doppioni.
 
@@ -63,13 +64,14 @@ Fuori dal progetto: la memoria è nel volume Docker `arcimp_memoria`; la copia a
 2. Ogni lettura o scrittura della memoria passa l'identificativo della persona. Nemmeno l'admin vede la memoria altrui dalla chat: nel riepilogo e in `/uso` solo numeri, mai contenuti.
 3. `/dimentica` cancella davvero, anche dal file (`secure_delete`). Se si salvano nuovi dati personali, vanno cancellati anche lì e in `rimuovi`. Eccezioni: il registro di LM Studio, e i conteggi d'uso, che si cancellano solo con `rimuovi` (vedi Decisioni). `/dimentica` lo dice prima della conferma.
 4. Nei registri mai testi dei messaggi, token o indirizzi Telegram completi (contengono il token): per gli errori si scrive solo il tipo.
-5. Agli sconosciuti non si risponde, tranne a `/start`. Nei gruppi il bot esce.
+5. Agli sconosciuti non si risponde, tranne a `/start`, e al massimo 20 volte al minuto in tutto. Nei gruppi il bot esce. Il nome di chi entra viene ripulito: arriva all'admin e al modello, quindi non deve contenere link.
 6. `leggi_pagina` apre solo link scritti dalla persona o trovati con la ricerca: impedisce a una pagina ostile di far uscire i ricordi dentro un indirizzo.
 7. Ogni ricordo salvato viene mostrato in chat ("📌 Mi segno"), così la persona può correggerlo.
-8. A chi chiede come funziona, Arc Imp elenca solo i modelli, con il livello di ragionamento di quella persona fra parentesi (`MODELLI_USATI` in `cervello.py`, da aggiornare insieme alla tabella "Modelli"). Non dice dove gira né quali servizi usa; per questo e per i dati rimanda a chi gestisce il bot, senza inventare.
-9. Arc Imp si presenta come servizio neutro: nei testi e nel system prompt mai per chi è nato o chi lo usa. Se è la persona a parlare dei suoi parenti, risponde normalmente.
+8. A chi chiede come funziona, ARCIMP elenca solo i modelli, con il livello di ragionamento di quella persona fra parentesi (`MODELLI_USATI` in `cervello.py`, da aggiornare insieme alla tabella "Modelli"). Non dice dove gira né quali servizi usa; per questo e per i dati rimanda a chi gestisce il bot, senza inventare.
+9. ARCIMP si presenta come servizio neutro: nei testi e nel system prompt mai per chi è nato o chi lo usa. Se è la persona a parlare dei suoi parenti, risponde normalmente.
 10. Foto, vocali e immagini non si conservano: l'ultima immagine per persona sta in RAM fino alla successiva, a `/dimentica` o al riavvio; dei vocali resta solo il testo tra i messaggi recenti. I file temporanei di arcmedia si cancellano subito.
 11. `arcmedia` ascolta solo su 127.0.0.1 e pretende l'intestazione `X-Arcimp`, così una pagina web aperta sul Mac non può usarlo.
+12. A LM Studio arrivano solo foto già ricodificate da Telegram, mai immagini mandate come file: gira sul Mac senza recinto, e un'immagine costruita apposta potrebbe riempirne la memoria.
 
 ## Decisioni
 | Data | Scelta | Perché | Scartato |
@@ -99,6 +101,11 @@ Fuori dal progetto: la memoria è nel volume Docker `arcimp_memoria`; la copia a
 | 28/12/2026 | I conteggi d'uso restano dopo `/dimentica` e si cancellano con `/rimuovi` | La statistica dei token deve restare completa nel tempo; sono numeri, non contenuti | Cancellarli con `/dimentica` |
 | 28/12/2026 | Token accumulati ricavati con una vista, non salvati a parte | Le righe giornaliere non si cancellano, quindi il totale è sempre ricostruibile e non può andare fuori sincrono | Una colonna con il totale |
 | 28/12/2026 | Repo pubblica: note personali in `CLAUDE.local.md`, fuori da git | Il progetto è riutilizzabile senza raccontare com'è configurato un Mac preciso | Un solo file per tutto |
+| 28/12/2026 | *Superata:* identità visiva "Falce" (falce e disco) affiancata alla scritta ARCIMP con katakana | Univa reattore arc e imp in due forme | Il logo precedente, un diavoletto viola al neon: spariva in piccolo. Altre 31 bozze |
+| 28/12/2026 | Identità visiva "Nucleo": la C di ARCIMP con una sfera al centro. È dentro il logo e da sola fa da icona, mai affiancata. Logo di norma panna `#FFF1DC` su vermiglio `#E32B1C`, icona e profili vermiglio su panna; per i testi inchiostro `#15100F` | Icona e nome diventano una cosa sola. La C è fatta di tre cerchi con lo stesso centro (20, 12 e 6 moduli) e un taglio alto 4, così chiunque può ridisegnarla. Regole in `brand/README.md` | Falce accanto al nome; altri nove nuclei; la C originale di Boldonse, con misure non intere |
+| 28/12/2026 | Revisione di sicurezza: immagini come file rifiutate, limite ai `/start` degli sconosciuti, nomi ripuliti, espressione regolare dei link riscritta, ffmpeg limitato ai formati audio, recinto più stretto | Un testo con molti link ripetuti poteva bloccare il bot per tutti; le altre chiudono strade verso l'admin o il Mac | Ricodificare le immagini nel contenitore: una libreria in più da tenere aggiornata |
+| 28/12/2026 | Il nome è ARCIMP ovunque, maiuscolo e attaccato: testi del bot, istruzioni al modello, `README.md`, nome e foto su Telegram | Un nome solo, uguale al logo. Nei vocali `da_leggere` lo converte in "Arc Imp", perché scritto ARCIMP la voce a volte dice "Arshimp" | *Superata:* "Arc Imp" nei testi |
+| 28/12/2026 | La cartella `~/Library/Application Support/Arc Imp/` tiene il vecchio nome | Contiene modelli e servizi attivi, e nessuno la vede dalla chat: rinominarla vuol dire fermarli e reinstallarli | Rinominarla |
 
 ## Modelli
 | Uso | Modello | Misure (Mac con 64 GB) | Stato |

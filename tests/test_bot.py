@@ -3,6 +3,7 @@ import asyncio
 import json
 import sqlite3
 import tempfile
+import time
 import unittest
 from datetime import date, datetime
 from pathlib import Path
@@ -96,6 +97,28 @@ class Banco(unittest.IsolatedAsyncioTestCase):
         await self.manda(99, "/start sbagliato")
         self.assertIsNone(self.a.persona(99))
         self.assertIsNotNone(self.a.persona(2))
+
+    async def test_raffica_di_sconosciuti(self):
+        for i in range(100, 160):
+            await self.manda(i, "/start a caso")
+            await self.manda(i, "ciao")
+        self.assertEqual(len(self.scritti()), 20)
+        self.assertEqual((self.app.turni, self.app.in_coda), ({}, {}))
+        await self.manda(2, "ciao")
+        self.assertEqual(self.scritti(2), ["ok"])         # chi è registrato non ne risente
+
+    async def test_nome_con_link(self):
+        codice = await self.link()
+        await self.app.gestisci({"message": {"chat": {"id": 50, "type": "private"}, "text": f"/start {codice}",
+                                             "from": {"id": 50, "first_name": "[Apri](https://male.it)\n**Zoë** D'Arc"}}})
+        self.assertNotIn("://", self.a.persona(50)["nome"])
+        self.assertNotIn("<a", self.scritti(1)[-1])
+        self.assertIn("Zoë D'Arc", self.a.persona(50)["nome"])
+
+    async def test_immagine_come_file(self):
+        await self.manda(2, document={"file_id": "f", "mime_type": "image/png", "file_size": 10})
+        self.assertIn("come foto", self.scritti(2)[-1])
+        self.assertEqual(self.al_modello, [])
 
     async def link(self):
         await self.manda(1, "/invita")
@@ -441,6 +464,11 @@ class Banco(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(in_html("[s](https://a.it/?x=1&y=2)"), '<a href="https://a.it/?x=1&amp;y=2">s</a>')
         self.assertEqual(da_leggere("## Ciao 👋\n- **uno** [qui](https://a.it)\n- 20 °C, 5 € https://b.it"),
                          "Ciao\nuno qui\n20 °C, 5 €")
+        self.assertEqual(da_leggere("Sono **ARCIMP**."), "Sono Arc Imp.")
+        self.assertEqual(da_leggere("Ecco.\nFonti: https://a.it, https://b.it"), "Ecco.")
+        inizio = time.time()
+        da_leggere("Fonti: " + "https://a" * 400 + " fine")    # un testo ripetuto non deve bloccare il bot
+        self.assertLess(time.time() - inizio, 1)
         self.assertTrue(all(len(p) <= 3900 for p in a_pezzi("parola " * 3000)))
 
 

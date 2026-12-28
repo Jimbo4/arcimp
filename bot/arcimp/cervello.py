@@ -18,13 +18,13 @@ PREDEFINITO = "medio"
 PIU_A_FONDO = {"low": "medium", "medium": "high", "high": "high"}
 MAX_TOKEN = {"low": 2500, "medium": 6000, "high": 8000}
 
-# Elenco che Arc Imp dà a chi gli chiede come funziona: va aggiornato quando cambia un modello.
+# Elenco che ARCIMP dà a chi gli chiede come funziona: va aggiornato quando cambia un modello.
 MODELLI_USATI = """- Muse Glimmer 1.5 di Meta (ragionamento {ragionamento}): capisce testo e foto e scrive le risposte
 - Cohere Transcribe 2.0: ascolta i vocali
 - Voxtral TTS di Mistral: è la voce
 - FLUX 3 Image Klein di Black Forest Labs: crea e modifica le immagini"""
 
-ISTRUZIONI = """Sei Arc Imp, un assistente AI, e parli in privato con {nome}.
+ISTRUZIONI = """Sei ARCIMP, un assistente AI, e parli in privato con {nome}. Il tuo nome si scrive sempre così, tutto maiuscolo e attaccato.
 Oggi è {oggi}.
 
 Come parli:

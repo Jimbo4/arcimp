@@ -11,6 +11,10 @@
 (allow file-write* (subpath (param "TEMP")) (literal "/dev/null") (literal "/dev/tty") (subpath "/dev/fd"))
 (allow file-write* (subpath (string-append (param "UTENTE") "/Library/Caches/arcmedia")))
 (deny process-exec)
-(allow process-exec (subpath (param "CASA")) (subpath (string-append (param "UTENTE") "/.local/share/uv"))
+(allow process-exec (subpath (string-append (param "CASA") "/media")) (subpath (string-append (param "UTENTE") "/.local/share/uv"))
   (subpath "/opt/homebrew/Cellar/ffmpeg") (literal "/opt/homebrew/bin/ffmpeg"))
+; Niente vie traverse per far lavorare altri programmi, che sarebbero fuori dal recinto.
+(deny lsopen)
+(deny appleevent-send)
+(deny job-creation)
 (deny mach-lookup (global-name "com.apple.pasteboard.1") (global-name "com.apple.securityd") (global-name "com.apple.SecurityServer"))

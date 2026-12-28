@@ -13,6 +13,7 @@ from . import Pigro, RichiestaErrata
 ASCOLTO = "CohereLabs/cohere-transcribe-2.0"
 VOCE = "mlx-community/Voxtral-4B-TTS-2603-mlx-bf16"
 PARLANTE = "it_male"
+FORMATI = "ogg,mp3,mov,wav,flac,aac,matroska,caf,amr,aiff"   # niente scalette, che possono indicare altri file
 MAX_SECONDI = 600
 MAX_TESTO = 1500
 INATTIVO = 600   # secondi prima di liberare la memoria; ricaricare richiede 3-5 secondi
@@ -38,7 +39,7 @@ class Voce:
     def ascolta(self, audio):
         with tempfile.NamedTemporaryFile() as f:   # alcuni formati non si leggono in sequenza
             Path(f.name).write_bytes(audio)
-            pcm = ffmpeg("-protocol_whitelist", "file", "-i", f.name, "-vn", "-t", str(MAX_SECONDI),
+            pcm = ffmpeg("-protocol_whitelist", "file", "-format_whitelist", FORMATI, "-i", f.name, "-vn", "-t", str(MAX_SECONDI),
                          "-ac", "1", "-ar", "16000", "-f", "f32le", "pipe:1", dati=None)
         onda = np.frombuffer(pcm, dtype=np.float32)
         if onda.size < 1600:

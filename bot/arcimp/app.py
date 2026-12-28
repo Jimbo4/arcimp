@@ -2,6 +2,8 @@
 import asyncio
 import base64
 import logging
+import re
+import time
 from contextlib import asynccontextmanager
 
 from .archivio import POSTI_INVITO, giornata
@@ -14,8 +16,9 @@ log = logging.getLogger("arcimp")
 MAX_IN_CODA = 5
 MAX_FOTO = 10_000_000
 MAX_VOCALE = 300       # secondi
+MAX_ESTRANEI = 20      # /start al minuto da chi non è registrato, tutti insieme
 
-AIUTO = """Ciao {nome}! Sono **Arc Imp**, un assistente AI 🤖
+AIUTO = """Ciao {nome}! Sono **ARCIMP**, un assistente AI 🤖
 
 Scrivimi, mandami un vocale o una foto. Se serve, cerco sul web prima di rispondere. So anche creare immagini, modificare le tue foto e risponderti a voce.
 
@@ -41,6 +44,7 @@ class App:
         self.tg, self.archivio, self.cervello, self.media = telegram, archivio, cervello, media
         self.nome_bot = ""
         self.turni, self.in_coda, self.compiti = {}, {}, set()
+        self.estranei = []  # quando hanno scritto /start gli ultimi non registrati
         # Solo in RAM, per persona:
         self.foto = {}      # {id messaggio: ultima foto ricevuta}, da mostrare al modello
         self.ultima = {}    # (immagine, descrizione) da modificare: ricevuta o creata
@@ -58,7 +62,7 @@ class App:
         if not any(p["admin"] for p in self.archivio.persone()):
             log.warning("Apri questo link per diventare amministratore (vale una volta): %s",
                         self._link(self.archivio.crea_invito(admin=True)))
-        log.info("Arc Imp è attivo come @%s", self.nome_bot)
+        log.info("ARCIMP è attivo come @%s", self.nome_bot)
 
     async def ascolta(self):
         prossimo, pausa = 0, 1
@@ -118,6 +122,8 @@ class App:
                 yield
         finally:
             self.in_coda[id] -= 1
+            if not self.in_coda[id]:   # nessuno aspetta: non tenere traccia di chi è passato
+                del self.in_coda[id], self.turni[id]
 
     async def gestisci(self, novita):
         chat = None
@@ -136,6 +142,8 @@ class App:
                 chat = id
                 if self.in_coda.get(id, 0) >= MAX_IN_CODA:
                     return await self.tg.scrivi(id, "Un attimo, sto ancora rispondendo ai messaggi di prima 🙂")
+            elif not self._puo_bussare(m):
+                return   # agli sconosciuti non si risponde
             async with self._turno(id):
                 await self._messaggio(m)
         except CervelloSpento as e:
@@ -144,6 +152,16 @@ class App:
         except Exception as e:
             log.error("Errore nel gestire un messaggio: %s", type(e).__name__)
             await self._avvisa(chat, "Ops, qualcosa è andato storto. Riprova tra poco.")
+
+    def _puo_bussare(self, m):
+        """Chi non è registrato può solo usare /start, e pochi alla volta: così una raffica non intasa il bot."""
+        if not (m.get("text") or "").startswith("/start"):
+            return False
+        self.estranei = [t for t in self.estranei if time.monotonic() - t < 60]
+        if len(self.estranei) >= MAX_ESTRANEI:
+            return False
+        self.estranei.append(time.monotonic())
+        return True
 
     async def _avvisa(self, chat, testo):
         if chat:
@@ -162,7 +180,8 @@ class App:
         if not persona:
             if comando != "/start":
                 return   # agli sconosciuti non si risponde
-            nome = (m["from"].get("first_name") or "amico")[:40]
+            # Solo lettere, cifre e pochi segni: il nome arriva all'admin e al modello, non deve contenere link.
+            nome = " ".join(re.sub(r"[^\w\s'’-]|_", " ", m["from"].get("first_name") or "").split())[:40] or "amico"
             if not resto or not self.archivio.usa_invito(resto, id, nome):
                 return await self.tg.scrivi(id, "Ciao! Sono un bot privato: per usarmi serve un link di invito valido.")
             persona = self.archivio.persona(id)
@@ -193,7 +212,8 @@ class App:
                 testo = f"[vocale] {sentito} {testo}".strip()
             foto = await self._foto(m)
             if foto is None and not testo:
-                return await self.tg.scrivi(id, "Capisco testo, vocali e foto 🙂")
+                return await self.tg.scrivi(id, "Non apro i file: se è una foto, mandamela come foto 🙂" if m.get("document")
+                                            else "Capisco testo, vocali e foto 🙂")
             if foto:
                 testo = f"[foto] {testo}".strip()
             riga = self.archivio.aggiungi(id, "user", testo[:8000])
@@ -261,18 +281,16 @@ class App:
             c.cancel()
 
     async def _foto(self, m):
-        doc = m.get("document") or {}
-        if m.get("photo"):
-            adatte = [p for p in m["photo"] if max(p["width"], p["height"]) <= 1280] or m["photo"][:1]
-            file, tipo = adatte[-1], "image/jpeg"
-        elif doc.get("mime_type") in ("image/jpeg", "image/png"):
-            file, tipo = doc, doc["mime_type"]
-        else:
+        """Solo foto vere, che Telegram ha già ricodificato. Un'immagine mandata come file arriverebbe intatta
+        a LM Studio, che gira sul Mac senza recinto: potrebbe essere costruita per riempirne la memoria."""
+        if not m.get("photo"):
             return None
+        adatte = [p for p in m["photo"] if max(p["width"], p["height"]) <= 1280] or m["photo"][:1]
+        file = adatte[-1]
         if file.get("file_size", 0) > MAX_FOTO:
             return None
         dati = await self.tg.scarica(file["file_id"])
-        return f"data:{tipo};base64,{base64.b64encode(dati).decode()}"
+        return f"data:image/jpeg;base64,{base64.b64encode(dati).decode()}"
 
     @asynccontextmanager
     async def _sta_facendo(self, chat, azione):
